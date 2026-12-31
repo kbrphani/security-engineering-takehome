@@ -1,34 +1,50 @@
-# Production export credential incident
+# Export incident, 9 July 2026
 
-**Confirmed unauthorized access to personal data.** Four successful reads transferred 193,362,450 bytes from four daily user exports. A second access key created by the intruder stayed usable after the original disclosure. Treat both keys and the entire service principal as compromised.
+**Four daily user exports left the account through unauthorized reads.** CloudTrail records 193,362,450 bytes sent. Whoever used the leaked key also created a second key and used it on the next two days. Contain the entire identity now. The evidence ends at 06:00 UTC with both keys still in scope.
 
-| UTC | What the evidence shows |
+## Timeline in UTC
+
+| When | Evidence and outcome |
 |---|---|
-| 4–9 Jul, around 02:00–02:07 daily | The job's documented NAT `192.0.2.200` performed one report listing and two expected writes per day in eu-west-1. All 18 calls succeeded. Schedule, source, region and operations match the job. |
-| 7 Jul 09:12 | The original credential was pushed to a public repository. The initial GitHub alert went to an unmonitored mailbox. |
-| 7 Jul 09:19:44–09:22:22 | From `198.51.100.23`, the original key confirmed identity, looked up its IAM user, listed its keys and listed account buckets. Listing users and attached policies was denied. Region discovery and two GPU instance launch requests were denied. |
-| 7 Jul 09:23:34–09:26:25 | Same source listed the user exports and reports prefixes and read the 6 and 7 Jul user snapshots. It created a second key at 09:25:24, using the self-service IAM policy. Policy attachment, new user creation and a bucket policy change were denied. |
-| 7 Jul 09:35:02 | `203.0.113.99` successfully checked identity with the original key. It also falls outside the job's source and behavior. |
-| 8 Jul 03:10:05–03:10:34 and 9 Jul 03:12:41 | `203.0.113.201` used the newly created key, confirmed identity, listed the export prefix and read the 8 and 9 Jul snapshots. |
-| 9 Jul 06:00 | Discovery and end of the supplied export. No containment action is recorded in the evidence. |
+| 4–9 July, 02:00–02:07 each day | `192.0.2.200` used the Go SDK in eu-west-1. Six report listings and 12 writes succeeded. Source, cadence and destinations match the documented job. |
+| 7 July 09:12 | The key was pushed to a public repository. GitHub alerted an unmonitored mailbox. The publication and alert come from `CONTEXT.md:5–6`. |
+| 09:19:44–09:22:22 | `198.51.100.23` used the AWS CLI. Identity check, self lookup, key listing and bucket listing succeeded. User and attached-policy listings failed. Region discovery and GPU launch requests in us-east-1 and eu-west-1 failed. |
+| 09:23:34–09:26:25 | The same IP listed both prefixes, downloaded the 6 and 7 July user snapshots, and created another key at 09:25:24. Attaching AdministratorAccess, creating a user and changing the bucket policy all failed. |
+| 09:35:02 | `203.0.113.99` used Boto3 with the original key for a successful identity check. Attribution to the same person is uncertain. |
+| 8 July 03:10:05–03:10:34 and 9 July 03:12:41 | `203.0.113.201` used Boto3 with the new key. The identity check, prefix listing and downloads of the 8 and 9 July snapshots succeeded. |
 
-The four positive `GetObject` events have `additionalEventData.bytesTransferredOut` of 48,213,077, 48,302,911, 48,391,450 and 48,455,012. Match the key ID in `CreateAccessKey.responseElements.accessKey` to the 8 and 9 July events. Each snapshot contains name, email, country and subscription status. Count unique people across snapshots from a restricted copy. The logs show no unauthorized writes in the supplied slice. The policy allowed writes to both buckets, so check object versions, checksums and delivery manifests for possible tampering. Look across all regions, trails, bucket data events and subsequent time windows for further reads, writes, keys or sessions. Avoid assuming that different IPs identify different people.
+## Evidence and impact
 
-The detection replay returned 22 events. The first was the 09:19:44 identity check, 7 minutes 44 seconds after publication and before the first S3 read. The detector keys on the IAM principal and expected job network, so the second key is covered automatically.
+| Description | Location | Impact | Recommendation | PoC steps |
+|---|---|---|---|---|
+| Public key and missed alert | Original `leaked-commit.diff:15–16` and `CONTEXT.md:5–12` | The first outside call occurred 7m 44s after publication. Discovery followed publication by 44h 48m. | Replace the static key with a workload role. Page a named responder on secret alerts. | Compare the two field names without copying values. Subtract publication time from the timestamp on CloudTrail line 13. |
+| Second key created | `CONTEXT.md:25–27` and `cloudtrail.jsonl:26,34–36,40` | Disabling just the original leaves a second route to the data. | Disable both keys and remove self-service key administration. | Compare `responseElements.accessKey.accessKeyId` on line 26 with `userIdentity.accessKeyId` on the later four calls. All four match. |
+| Unauthorized personal data reads | `CONTEXT.md:11,20–24` and CloudTrail lines 23, 24, 36, 40 | Each snapshot contains names, emails, countries and subscription status. The unique person count is unknown. | Involve Privacy now. Deduplicate affected accounts using a restricted copy. Limit the job to its required prefixes. | Select successful `GetObject` events and total `additionalEventData.bytesTransferredOut`. Check object dates, source and key against the timeline. |
+
+![Redacted local replay of successful object reads, with bytes and key labels](evidence/reads.png)
+
+**Detection replay.** Run the following from this part’s directory, pointing `:log` at the original export. The SQLite CLI needs JSON and `readfile` support. The output omits credential identifiers.
+
+```sh
+sqlite3 -cmd '.parameter init' -cmd '.parameter set :log /path/to/cloudtrail.jsonl' < detection.sql
+```
+
+The [query](detection.sql) matched **22 of 40 events**. Fourteen succeeded and eight were denied. It missed none of the three outside sources and matched none of the 18 expected job calls. The first match precedes the first download by 4m 22s, before any log delivery delay. This rule would miss ordinary reads from the expected NAT. The exporter’s normal activity provides a second signal for investigation.
+
+The only observed `PutObject` calls came from the job NAT. The IAM key creation was an unauthorized change. Check both buckets’ versions, checksums and delivery records for tampering. Search account-wide trails for sessions, policy edits and subsequent use beyond the supplied window.
 
 ## Containment and recovery
 
-1. Declare the incident. Page on-call, the job owner, privacy/legal and the incident lead. Open a restricted evidence store. Record timestamps, key IDs and current IAM state, and preserve CloudTrail, S3 audit data, the commit and the GitHub alert. Start the privacy clock and impact assessment immediately.
-2. In parallel, prepare an EC2 instance profile for the exporter. Allow report listing on its needed prefix and writes only to its two output prefixes. Use IMDSv2, validate the service's credential provider chain and check for customer export dependencies. No key self-management or account bucket listing.
-3. **Cut access immediately** from a clean admin role. Confirm the IAM identity and list every key. Apply a principal-wide explicit deny and deactivate all keys on the compromised IAM user, including the second key. Keep the deny in force and investigate any temporary sessions and alternate principals. Do not delay containment for the night's batch. If the instance profile is not ready, pause the job, queue a rerun and have Finance and customer success coordinate delivery. The 02:00 run already completed before discovery.
-4. Attach the profile, remove explicit credentials from the process, run a canary through the actual job with controlled destinations and check CloudTrail for the role identity. Verify both output files and recipient delivery before clearing the backlog. Handle job failure with the clean role or a scoped operator-mediated export.
-5. **Delete keys** after preserving key metadata, confirming the deny and inactivity, checking the canary and reconciling scheduled consumers. Remove the unused IAM user and local credentials, remove the secret from repository history where practical, and keep the deny in force until session investigation is complete. Route secret-scan alerts to an owned paging path. Enable object versioning and alert on unexpected export reads or writes.
-6. Privacy/legal should assess notification immediately and document the decision. If awareness begins 9 Jul at 06:00 UTC, the 72-hour point is 12 Jul at 06:00 UTC. Confirm applicable EU and UK regulators and controller/processor obligations, including customer notice terms and whether people must be notified due to high risk. Don't wait for a final affected-person count to start a required notice. [EU GDPR Articles 33–34](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A32016R0679) · [ICO breach reporting guide](https://ico.org.uk/for-organisations/report-a-breach/personal-data-breach/personal-data-breaches-a-guide/)
+1. Page the incident lead, exporter owner and Privacy. Preserve the alert, commit metadata, CloudTrail, object versions, IAM state and key IDs in restricted storage. Confirm the job schedule and whether an export is in progress. The latest two writes succeeded by 02:07:29. Confirm recipient delivery separately.
+2. **Cut access immediately.** From a clean administrator session confirm the account and principal, list every key and place an explicit deny on `svc-report-export`. Deactivate all its keys, including the new one. Recheck status, investigate temporary sessions and contain any derived access. Keep the deny in force through that investigation.
+3. In parallel, prepare an instance profile assuming the VM is EC2. Allow listing only the reports prefix and writing only the two required output prefixes. Require IMDSv2, remove static overrides and run a controlled canary. Verify role identity, both outputs and receipt before the next 02:00 run. If delayed, queue a rerun and have Finance and Customer Success coordinate the two contractual exports.
+4. **Delete the keys** after preserving metadata, verifying inactivity and the replacement job, and reconciling other consumers. Retire the user after the session investigation. Clean the repository history and VM copies. Test the new alert route with a benign exercise.
+5. Privacy and Legal start the assessment at discovery. Confirm when awareness began, controller or processor duties, customer contracts, relevant EU and UK authorities and risk to individuals. If awareness began on 9 July at 06:00 UTC, the 72-hour point is 12 July at 06:00 UTC. Document decisions and make required initial notifications without waiting for a final count. [EU GDPR Articles 33–34](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A32016R0679) and [ICO guidance](https://ico.org.uk/for-organisations/report-a-breach/personal-data-breach/personal-data-breaches-a-guide/)
 
 ## Manager update at discovery
 
-A cloud credential was published on 7 July, and someone used it to download four daily files of user account data.  
-We confirmed the downloads and found that the intruder created a second key. Both keys need to be disabled now.  
-The overnight report ran before discovery. We’re preparing a safer way to run the next report and catch up if needed.  
-We’re checking how many people were affected and whether any reports were changed.  
-Please bring Privacy, Legal, Finance and Customer Success into the response now.
+A cloud key was published on 7 July and someone used it to download four daily files of account details.
+<br>We confirmed the downloads and found a second key created during the incident. Both keys need to be disabled now.
+<br>The overnight job wrote both files. We still need to confirm delivery and arrange secure access for the next run.
+<br>The number of people affected and whether any reports changed are still under review.
+<br>Please involve Privacy, Legal, Finance and Customer Success now.

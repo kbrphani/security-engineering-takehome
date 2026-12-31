@@ -2,6 +2,10 @@
 
 AI assistant assisted with reading the handoff, aggregating Cloudflare and CloudTrail logs, drafting the findings and runbooks, and writing the defensive Terraform, manifests, workflows and service patch. Python and SQLite produced the evidence counts and alert replay. Terraform, actionlint, Gitleaks, Bandit, pip-audit and pytest checked the implementation or findings. I consulted vendor documentation and advisory records for behavior that the exercise files could not establish.
 
-During drafting, the first ExternalSecret manifest had duplicate `spec.target` keys. A permissive YAML parser can silently accept that and retain only the final mapping. Inspecting the draft caught it before delivery. I combined its target settings into one mapping and added duplicate-key rejection to the check script. I also ran separate dependency audit inputs after observing that the dev run did not report runtime pins.
+The first AI draft classified all 36 skipped API searches as SQL probes. Filtering only by source and path caused the mistake. Decoding the query field showed 18 SQL attempts, 11 traversal probes and 7 JNDI probes. All 36 had a JNDI marker in the user agent. The [revised query](part1-cloudflare/FINDINGS.md#evidence-queries) counts the two fields separately.
+
+A second check caught an incorrect Python version claim. The installed Flask and Werkzeug pins both allow Python 3.8. The updated PyYAML pin requires 3.10 or later. The patch uses 3.12, matching the local tests.
+
+The screenshots are browser captures of locally generated summaries. Python grouped the original exercise records, parsed configuration and read redacted scanner results. Playwright captured the tables offline. Cloud services and hosted CI were outside the test environment.
 
 The [review of the supplied AI design](part3-secrets/AI-REVIEW.md) records additional errors in the exercise draft, including its IRSA trust condition and the rotation plan's failure to preserve existing pod credentials.

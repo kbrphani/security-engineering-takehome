@@ -13,14 +13,13 @@ events AS (
   SELECT json_extract(line, '$.eventTime') AS event_time,
          json_extract(line, '$.eventName') AS event_name,
          json_extract(line, '$.userIdentity.arn') AS principal,
-         json_extract(line, '$.userIdentity.accessKeyId') AS key_id,
          json_extract(line, '$.sourceIPAddress') AS source_ip,
          json_extract(line, '$.awsRegion') AS region,
          json_extract(line, '$.errorCode') AS error_code
   FROM lines
   WHERE json_valid(line)
 )
-SELECT event_time, event_name, principal, key_id, source_ip, region, error_code
+SELECT event_time, event_name, principal, source_ip, region, error_code
 FROM events
 WHERE principal = 'arn:aws:iam::111122223333:user/svc-report-export'
   AND (coalesce(source_ip, '') <> '192.0.2.200'

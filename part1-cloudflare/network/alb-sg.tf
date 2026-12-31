@@ -70,9 +70,16 @@ resource "aws_vpc_security_group_egress_rule" "tunnel" {
   to_port           = 7844
 }
 
-variable "ingress_target_sg_id" {
-  description = "Security group of the separate API and admin ingress targets."
-  type        = string
+variable "ingress_target_sg_ids" {
+  description = "Use separate target groups for API and staff workloads."
+  type = object({
+    api   = string
+    admin = string
+  })
+  validation {
+    condition     = var.ingress_target_sg_ids.api != var.ingress_target_sg_ids.admin
+    error_message = "The API and admin targets must use different security groups."
+  }
 }
 
 variable "ssm_endpoint_sg_id" {
@@ -88,7 +95,7 @@ variable "ingress_target_port" {
 resource "aws_vpc_security_group_egress_rule" "alb_targets" {
   for_each                     = toset(["api", "admin"])
   security_group_id            = aws_security_group.origin[each.key].id
-  referenced_security_group_id = var.ingress_target_sg_id
+  referenced_security_group_id = var.ingress_target_sg_ids[each.key]
   ip_protocol                  = "tcp"
   from_port                    = var.ingress_target_port
   to_port                      = var.ingress_target_port
@@ -96,7 +103,7 @@ resource "aws_vpc_security_group_egress_rule" "alb_targets" {
 
 resource "aws_vpc_security_group_ingress_rule" "targets_from_albs" {
   for_each                     = toset(["api", "admin"])
-  security_group_id            = var.ingress_target_sg_id
+  security_group_id            = var.ingress_target_sg_ids[each.key]
   referenced_security_group_id = aws_security_group.origin[each.key].id
   ip_protocol                  = "tcp"
   from_port                    = var.ingress_target_port

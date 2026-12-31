@@ -31,13 +31,13 @@ jobs:
           [[ "$TRIVY_IMAGE" =~ ^aquasec/trivy@sha256:[a-f0-9]{64}$ ]]
           [[ "$GITLEAKS_IMAGE" =~ ^zricethezav/gitleaks@sha256:[a-f0-9]{64}$ ]]
       - name: Scan commits for secrets
-        run: docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS_IMAGE" git --redact --no-banner /repo
+        run: docker run --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo -v "$PWD:/repo:ro" "$GITLEAKS_IMAGE" git --redact --no-banner --log-opts=--all /repo
       - name: Build image
         run: docker build --tag "orders-api:$GITHUB_SHA" "$IMAGE_CONTEXT"
       - name: Scan the built image
         run: |
           docker save "orders-api:$GITHUB_SHA" -o "$RUNNER_TEMP/orders-image.tar"
-          docker run --rm -v "$RUNNER_TEMP:/scan:ro" "$TRIVY_IMAGE" image \
+          docker run --rm -v "$RUNNER_TEMP/orders-image.tar:/scan/orders-image.tar:ro" "$TRIVY_IMAGE" image \
             --input /scan/orders-image.tar --scanners vuln --severity HIGH,CRITICAL --exit-code 1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

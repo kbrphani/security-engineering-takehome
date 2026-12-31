@@ -72,7 +72,7 @@ resource "cloudflare_ruleset" "custom_waf" {
 
   rules {
     description = "Block observed API search, login and voucher abuse sources"
-    expression  = "(${local.api} and ((http.request.uri.path eq \"/api/v1/search\" and ip.src eq 203.0.113.200) or (http.request.uri.path eq \"/api/v1/auth/login\" and ip.src.asnum eq 64501) or (http.request.uri.path eq \"/api/v2/vouchers/check\" and ip.src eq 198.51.100.77)))"
+    expression  = "(${local.api} and ((http.request.uri.path eq \"/api/v1/search\" and ip.src eq 203.0.113.200) or (http.request.uri.path eq \"/api/v1/auth/login\" and ip.src in {198.51.100.100/30 198.51.100.104/29 198.51.100.112/28 198.51.100.128/27}) or (http.request.uri.path eq \"/api/v2/vouchers/check\" and ip.src eq 198.51.100.77)))"
     action      = "block"
     enabled     = var.temporary_abuse_blocks
   }
@@ -126,8 +126,8 @@ resource "cloudflare_ruleset" "rate_limit" {
   phase   = "http_ratelimit"
 
   rules {
-    description = "Login flood backstop"
-    expression  = "(${local.api} and http.request.uri.path eq \"/api/v1/auth/login\")"
+    description = "Authentication flood backstop"
+    expression  = "(${local.api} and starts_with(http.request.uri.path, \"/api/v1/auth/\"))"
     action      = "block"
     ratelimit {
       characteristics     = ["cf.colo.id", "ip.src"]
