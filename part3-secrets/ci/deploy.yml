@@ -16,6 +16,8 @@ env:
 jobs:
   build-scan:
     runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.policy.outputs.build }}
     permissions:
       contents: read
     env:
@@ -32,22 +34,40 @@ jobs:
           [[ "$GITLEAKS_IMAGE" =~ ^zricethezav/gitleaks@sha256:[a-f0-9]{64}$ ]]
       - name: Scan commits for secrets
         run: docker run --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo -v "$PWD:/repo:ro" "$GITLEAKS_IMAGE" git --redact --no-banner --log-opts=--all /repo
+      - name: Check payment references and Orders releases
+        id: policy
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install PyYAML==6.0.5
+          python3 ci/guard.py payments apps/payments/values.yaml
+          rendered="$(mktemp)"
+          trap 'rm -f "$rendered"' EXIT
+          helm template payments apps/payments -f apps/payments/values.yaml > "$rendered" 2>/dev/null || {
+            echo "Payments rendering failed. Review the chart privately." >&2
+            exit 1
+          }
+          python3 ci/guard.py payments --rendered "$rendered"
+          python3 ci/guard.py review "$BASE" >> "$GITHUB_OUTPUT"
       - name: Build image
+        if: steps.policy.outputs.build == 'true'
         run: docker build --tag "orders-api:$GITHUB_SHA" "$IMAGE_CONTEXT"
       - name: Scan the built image
+        if: steps.policy.outputs.build == 'true'
         run: |
           docker save "orders-api:$GITHUB_SHA" -o "$RUNNER_TEMP/orders-image.tar"
           docker run --rm -v "$RUNNER_TEMP/orders-image.tar:/scan/orders-image.tar:ro" "$TRIVY_IMAGE" image \
             --input /scan/orders-image.tar --scanners vuln --severity HIGH,CRITICAL --exit-code 1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: steps.policy.outputs.build == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           name: orders-image-${{ github.sha }}
           path: ${{ runner.temp }}/orders-image.tar
           retention-days: 1
 
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: needs.build-scan.outputs.build == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build-scan
     runs-on: ubuntu-latest
     environment: orders-image-publish
@@ -78,4 +98,7 @@ jobs:
           docker push "$image" | tee "$RUNNER_TEMP/ecr-push.log"
           digest="$(awk '/digest: sha256:/ {for (i = 1; i < NF; i++) if ($i == "digest:") print $(i+1)}' "$RUNNER_TEMP/ecr-push.log" | tail -1)"
           [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          remote="$(aws ecr batch-get-image --repository-name "$ECR_REPOSITORY" \
+            --image-ids "imageTag=$GITHUB_SHA" --query 'images[0].imageId.imageDigest' --output text)"
+          [[ "$remote" == "$digest" ]]
           echo "$ECR_REGISTRY/$ECR_REPOSITORY@$digest" >> "$GITHUB_STEP_SUMMARY"

@@ -20,6 +20,6 @@ Read these locations relative to the supplied `platform-gitops/` directory. Each
 
 ![Local comparison of the supplied deployment files and proposed Orders controls](evidence/orders.png)
 
-**Scanner cross-check.** From the original Part 3 directory, `detect-secrets scan --no-verify --all-files platform-gitops` (1.5.0) flagged the payment value on line 9. Gitleaks 8.24.3 missed it in the package scan. Require a check that rejects literal payment keys in rendered production values. The deploy workflow at lines 15–16 contains GitHub secret references, and the Orders Deployment at lines 23–27 references a Kubernetes Secret. Neither file supplies those values.
+**Scanner cross-check.** From the original Part 3 directory, `detect-secrets scan --no-verify --all-files platform-gitops` (1.5.0) flagged the payment value on line 9. Gitleaks 8.24.3 missed it in the package scan. The [policy check](ci/guard.py) rejected the supplied file without printing the value. Six local tests cover literals, references and digest promotion. The Payments chart was absent, so rendered checks used synthetic YAML. The deploy workflow at lines 15–16 contains GitHub secret references, and the Orders Deployment at lines 23–27 references a Kubernetes Secret. Neither file supplies those values.
 
 The sample workflow refers to `scripts/bump-and-push.sh`, but the handoff omits that script and the Orders build context. I could verify the trust and permissions from the files. A production build, publication and application rollout still need the service repository and staging environment.

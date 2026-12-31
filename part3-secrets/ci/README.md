@@ -1,5 +1,5 @@
-1. PRs run the history secret scan and container scan without AWS credentials. A leak or High/Critical image finding stops the build.
-2. Code owners review changes to protected main. The merge rebuilds and rescans the image before uploading that exact artifact.
-3. A main-only publishing environment with independent approval grants a short OIDC session to push to the Orders ECR repository.
-4. A release PR records the published digest in staging. An Orders developer syncs it and checks database readiness and smoke tests.
-5. A release manager reviews the same digest for production and syncs it, reverting to a previously approved digest on failure.
+1. PRs run Gitleaks and reject literal payment keys in values and rendered workloads. PR jobs have no AWS role.
+2. Orders code changes build an image. Trivy blocks High or Critical findings. Main rebuilds and scans the exact artifact for release.
+3. An approved main job uses OIDC to publish to Orders ECR and checks the registry digest. Manifest-only changes skip publishing.
+4. A reviewed PR pins that digest in staging. An Orders developer syncs it and verifies new database connections and smoke tests.
+5. Production must match the digest already in staging. Release managers review and sync it, reverting to an approved digest if needed.

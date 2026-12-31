@@ -110,7 +110,7 @@ resource "aws_iam_role_policy" "gha_publish" {
       {
         Effect = "Allow"
         Action = [
-          "ecr:BatchCheckLayerAvailability", "ecr:InitiateLayerUpload",
+          "ecr:BatchGetImage", "ecr:BatchCheckLayerAvailability", "ecr:InitiateLayerUpload",
           "ecr:UploadLayerPart", "ecr:CompleteLayerUpload", "ecr:PutImage"
         ]
         Resource = "arn:aws:ecr:${var.region}:${var.account_id}:repository/${var.ecr_repository_name}"

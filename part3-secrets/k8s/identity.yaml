@@ -50,5 +50,6 @@ spec:
     template:
       engineVersion: v2
       data:
+        DB_HOST: "{{ .host }}"
         DB_USER: "{{ .username }}"
         DB_PASSWORD: "{{ .password }}"

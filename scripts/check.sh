@@ -11,6 +11,7 @@ done
 terraform -chdir=part1-cloudflare test -no-color
 python3 scripts/check-yaml.py
 python3 scripts/check-evidence.py
+python3 part3-secrets/ci/test_guard.py
 actionlint -color .github/workflows/check.yml part3-secrets/ci/deploy.yml
 gitleaks git --redact --no-banner --log-opts=--all .
 gitleaks dir --redact --no-banner .
