@@ -103,7 +103,7 @@ The findings include the results. These optional steps refer to the original exe
 **Flask has a session caching advisory**
 
 1. Match the Flask line in the runtime requirements to its entry in pip-audit-runtime.json.
-2. Read the advisory ID in the capture. Check the route handlers for session access.
+2. Read the advisory ID in the dependency audit. Check the route handlers for session access.
 3. Compare the cache code with a session-specific response. The supplied cache serves a common list of quotes.
 
 ## Q14

@@ -15,9 +15,20 @@ variable "zone_id" {
 }
 
 variable "temporary_abuse_blocks" {
-  description = "Enable only during active incident triage. Review or remove within 72 hours."
+  description = "Review every 72 hours. Retire after the account controls pass verification."
   type        = bool
   default     = true
+}
+
+variable "retirement_checks" {
+  description = "Set only after Security reviews the linked staging and production change evidence."
+  type = object({
+    login_step_up = bool
+    voucher_limit = bool
+    client_tests  = bool
+    review_id     = string
+  })
+  default = { login_step_up = false, voucher_limit = false, client_tests = false, review_id = "" }
 }
 
 variable "allow_xmlrpc_integration" {
@@ -49,6 +60,23 @@ resource "cloudflare_ruleset" "custom_waf" {
   kind        = "zone"
   phase       = "http_request_firewall_custom"
 
+  lifecycle {
+    precondition {
+      condition = var.temporary_abuse_blocks || (
+        var.retirement_checks.login_step_up && var.retirement_checks.voucher_limit &&
+        var.retirement_checks.client_tests && length(trimspace(var.retirement_checks.review_id)) > 0
+      )
+      error_message = "Record account protection, client checks and review approval before retiring temporary blocks."
+    }
+  }
+
+  rules {
+    description = "Reject JNDI lookup markers on the observed API search path"
+    expression  = "(${local.api} and http.request.uri.path eq \"/api/v1/search\" and lower(http.user_agent) contains \"jndi:\")"
+    action      = "block"
+    enabled     = true
+  }
+
   rules {
     description = "Deny executable PHP paths under WordPress uploads"
     expression  = "(${local.blog} and starts_with(lower(http.request.uri.path), \"/blog/wp-content/uploads/\") and lower(http.request.uri.path) contains \".php\")"
@@ -71,8 +99,8 @@ resource "cloudflare_ruleset" "custom_waf" {
   }
 
   rules {
-    description = "Block observed API search, login and voucher abuse sources"
-    expression  = "(${local.api} and ((http.request.uri.path eq \"/api/v1/search\" and ip.src eq 203.0.113.200) or (http.request.uri.path eq \"/api/v1/auth/login\" and ip.src in {198.51.100.100/30 198.51.100.104/29 198.51.100.112/28 198.51.100.128/27}) or (http.request.uri.path eq \"/api/v2/vouchers/check\" and ip.src eq 198.51.100.77)))"
+    description = "Block observed login and voucher abuse sources"
+    expression  = "(${local.api} and ((http.request.uri.path eq \"/api/v1/auth/login\" and ip.src in {198.51.100.100/30 198.51.100.104/29 198.51.100.112/28 198.51.100.128/27}) or (http.request.uri.path eq \"/api/v2/vouchers/check\" and ip.src eq 198.51.100.77)))"
     action      = "block"
     enabled     = var.temporary_abuse_blocks
   }

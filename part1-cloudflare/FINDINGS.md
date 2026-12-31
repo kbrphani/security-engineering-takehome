@@ -39,6 +39,20 @@ The supplied rule covers `/api/v1/auth/` only. I kept that scope on the API host
 
 The second slot protects vouchers at **12 requests per 10 seconds**, allowing a short burst of retries. Both rules block for 60 seconds and count per IP and data center. These are starting thresholds. The voucher source peaked at **two** per rolling ten seconds, so rate limiting alone would miss the entire observed campaign. Use a temporary path-specific block while the application adds account checks. Confirm full-traffic baselines in staging. [Cloudflare rate limiting](https://developers.cloudflare.com/waf/rate-limiting-rules/)
 
+### What the proposed rules would change
+
+I ran [replay.py](replay.py) against the original request log with Python 3.12. The peaks group sampled requests by IP across all data centers. The projection covers the named rules only. Cloudflare and the app still need staging tests.
+
+| Traffic | Original result | Expected with the changes | Without the temporary block |
+|---|---|---|---|
+| 900 login attempts | 4 succeeded, 896 failed | All 60 addresses match the login block | Peak 3 per 10 seconds. The limit misses them. |
+| 640 voucher checks | 130 valid results | All match the voucher block | Peak 2. Account checks must stop enumeration. |
+| 36 API search probes | Managed inspection skipped | All carry the blocked JNDI header marker | Header check stays active. Other requests still need managed inspection and safe search code. |
+| 44 shared logins | 14 rate limited | Peak 8, outside the block | Below the new threshold |
+| 85 Android downloads | All blocked | The blocking user-agent rule is removed | Verify actual downloads on supported clients |
+
+Run `python3 replay.py /path/to/http-requests.jsonl` from this directory for the counts. The sample lacks account identities. It cannot prove how many requests an account policy would reject.
+
 ## Tokens in media URLs
 
 All 207 media URLs contain `access_token`. [E10](evidence/README.md#e10) shows how I counted them without printing values.
@@ -114,11 +128,11 @@ for name, match in groups.items():
 
 ## Firewall rule changes
 
-The proposed [zone configuration](zone.tf) uses **10 of 20 custom rules and both rate-limit slots**. Manage both rulesets in place and retain the existing zone-level managed ruleset.
+The proposed [zone configuration](zone.tf) uses **11 of 20 custom rules and both rate-limit slots**. Manage both rulesets in place and retain the existing zone-level managed ruleset.
 
 - Remove #1 and #9. Neither office staff nor verified bots need a blanket skip of later custom rules. Office IPs only bypass the interactive login challenge.
-- Remove #2 and #4. Restore managed API inspection and stop blocking the Android downloader by user agent. Add the uploads denial and temporary blocks for specific sources and paths.
+- Remove #2 and #4. Restore managed API inspection and stop blocking the Android downloader by user agent. Add a permanent search header check, the uploads denial and temporary blocks for specific sources and paths.
 - Replace #3 with a blog-only XML-RPC denial. Extend #13 to POST. Test home and office login, including form submission.
 - Remove #6 and #16. The coarse threat score and empty-agent checks had no observed benefit in this sample and could interfere with native clients.
-- Retire #10, #11 **and #12**, the three dated address lists, after checking recent full logs. Remove disabled #17. The new login ranges cover exactly the 60 observed addresses, `198.51.100.100–159`. I expanded the four CIDRs locally and matched their address set to all 60 observed IPs. These addresses accounted for exactly 900 requests in the sample, all on the login path. Remove the temporary blocks after review.
+- Retire #10, #11 **and #12**, the three dated address lists, after checking recent full logs. Remove disabled #17. The new login ranges cover exactly the 60 observed addresses, `198.51.100.100–159`. I expanded the four CIDRs locally and matched their address set to all 60 observed IPs. These addresses accounted for exactly 900 requests in the sample, all on the login path. Keep them through the [retirement checks](ROLLOUT.md).
 - Keep #5, #7, #8, #14, #15 and #18. The last rule excludes the blog, which is why uploads need their own denial.
