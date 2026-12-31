@@ -1,6 +1,6 @@
 # learnapp security review
 
-Start with the [export incident](part2-incident/INCIDENT.md) and [WordPress evidence](part1-cloudflare/FINDINGS.md). The supplied logs show four unauthorized user-export downloads and describe a WordPress host returning command output and configuration snippets. For the upcoming quote-service release, the strongest blockers are cloud privileges on untrusted pull requests and unsafe public YAML import.
+Start with the [export incident](part2-incident/INCIDENT.md) and [WordPress evidence](part1-cloudflare/FINDINGS.md). The supplied CloudTrail export records four unauthorized user-export downloads. The edge sample contains exercise response notes describing WordPress command output and configuration snippets. For the upcoming quote-service release, the strongest blockers are cloud privileges on untrusted pull requests and unsafe public YAML import.
 
 | Assignment section | Evidence and deliverables |
 |---|---|
@@ -12,6 +12,8 @@ Start with the [export incident](part2-incident/INCIDENT.md) and [WordPress evid
 | **Setup. Repository and automated checks** | This README, [AI usage and verification](AI-USAGE.md), [local checks](scripts/check.sh) and [GitHub Actions workflow](.github/workflows/check.yml). See validation status below. |
 
 ## Validation and limits
+
+I checked the deliverable list against the five-page assignment PDF. I recomputed the edge counts and CloudTrail totals from the original ZIP and replayed the detection query against its archived records. Security impact is labeled where it depends on inference. Configuration validation, source review and staging verification are separate checks.
 
 Use `scripts/check.sh` with Terraform 1.12.2, actionlint 1.7.7, Gitleaks 8.24.3, Python 3 and PyYAML 6.0.5. The checks workflow runs the same script. Local checks cover provider validation, Terraform formatting, strict YAML parsing, Actions linting and secret scanning. The full check script passed locally, and all six quote-service tests passed in a clean environment with the declared dependencies. The workflow has yet to run on GitHub.
 

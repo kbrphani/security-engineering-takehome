@@ -1,6 +1,6 @@
 # Put the origins behind the edge
 
-The ALB accepts public HTTPS. Its AWS hostname is already used by QA and its public wildcard certificate helps identify the origin. This path reaches API ingress and exposes the admin route outside Cloudflare. The blog IP accepts HTTP and HTTPS directly and SSH from anywhere. Proxied DNS leaves all of those paths open. The edge currently accepts unverified origin certificates in Full mode, and admin uses local passwords without MFA. Evidence is in `network/CURRENT.md` and the supplied `network/alb-sg.tf`.
+The ALB accepts public HTTPS. Its AWS hostname is already used by QA and its public wildcard certificate helps identify the origin. This path reaches API ingress and exposes the admin route outside Cloudflare. The blog IP accepts HTTP and HTTPS directly and SSH from anywhere. Proxied DNS leaves all of those paths open. The edge currently accepts unverified origin certificates in Full mode, and admin uses local passwords without MFA. The source handoff records this in `network/CURRENT.md:11–33`. Its security groups allow it in `network/alb-sg.tf:22–28,43–65`.
 
 ```text
 Internet clients -> Cloudflare WAF -> API Tunnel  -> private ALB 443 -> public API pods

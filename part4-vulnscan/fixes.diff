@@ -33,6 +33,16 @@ index 1b2fa7a..8811c4d 100644
 -      - run: pip install -r requirements-dev.txt && pytest
 +          python-version: "3.12"
 +      - run: python -m pip install -r requirements-dev.txt && python -m pytest
+diff --git a/Dockerfile b/Dockerfile
+index c1f504b..1b49c8e 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -1,4 +1,4 @@
+-FROM python:3.8
++FROM python:3.12
+ 
+ WORKDIR /app
+ COPY requirements.txt .
 diff --git a/app.py b/app.py
 index c2945ee..a84c4d0 100644
 --- a/app.py

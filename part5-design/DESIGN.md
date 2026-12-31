@@ -26,7 +26,7 @@ Cloudflare, GitHub, Argo, EKS audit, CloudTrail and RDS -> central immutable arc
 ## Risks in order
 
 1. **Exposed privileged identities.** In Part 2 a static key read multiple user exports and created a second key. Replace job keys with instance or workload roles, remove self-managed keys, bind CI OIDC claims precisely, and alert on unexpected principals, locations and export reads.
-2. **Public origins and compromised blog.** Part 1 shows command output and secret markers from WordPress. Rebuild the host, isolate its network, move all public paths behind private tunnel origins and enforce SSO/MFA for admin. Restrict upload execution and outbound paths.
+2. **Public origins and compromised blog.** Part 1 records response notes describing command output and secret markers from WordPress. Rebuild the host, isolate its network, move all public paths behind private tunnel origins and enforce SSO/MFA for admin. Restrict upload execution and outbound paths.
 3. **Untrusted delivery code with production authority.** Part 4 couples PR execution with an AWS admin role. Remove cloud privileges from PRs, lock publishing to reviewed main, require immutable scanned images and restrict Argo destinations and resources.
 4. **Search injection and account takeover.** Part 1 shows database errors and suspicious login successes. Parameterize inputs, revoke affected sessions, add account-level abuse controls and measure edge false positives on mobile and school traffic.
 5. **Uncontrolled secret copies and outage risk.** Part 3 shows values in chat and Git and a fixed-credential process. Move production values into scoped Secrets Manager paths and verify alternating rotation, fresh-auth readiness and rollbacks before retiring old access.
