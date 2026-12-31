@@ -11,3 +11,5 @@ The screenshots are browser captures of locally generated summaries. Python grou
 A separate offline review compared the original credential values with the submission and Git history. I used detect-secrets with network verification disabled and local macOS Vision text recognition for the screenshots. The payment value in the handoff was easy to miss with Gitleaks alone.
 
 The [review of the supplied AI design](part3-secrets/AI-REVIEW.md) records additional errors in the exercise draft, including its IRSA trust condition and the rotation plan's failure to preserve existing pod credentials.
+
+AI assistant helped revise the tunnel routes, payment checks, image promotion and rotation instructions. The first workflow relied on the scanner that missed the payment value. I checked the new guard against the original file and synthetic references. Mock plans also caught an invalid Terraform function in the first test. I kept the source-capture draft private and carried its numbered checks into this branch from the last commit before those captures. Earlier commits are intact.
