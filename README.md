@@ -2,13 +2,14 @@
 
 Start with the [export incident](part2-incident/INCIDENT.md) and [WordPress evidence](part1-cloudflare/FINDINGS.md). The supplied logs show four unauthorized user-export downloads and describe a WordPress host returning command output and configuration snippets. For the upcoming quote-service release, the strongest blockers are cloud privileges on untrusted pull requests and unsafe public YAML import.
 
-| Part | What I did |
+| Assignment section | Evidence and deliverables |
 |---|---|
-| 1. Cloudflare | [Grouped the edge records](part1-cloudflare/FINDINGS.md) by source and outcome, including mobile and school false positives. Wrote Pro-plan rules, a [private-origin design](part1-cloudflare/NETWORK.md), security groups and a [cutover plan](part1-cloudflare/ROLLOUT.md). |
-| 2. Incident | [Scoped the leaked identity](part2-incident/INCIDENT.md) through the second key and newest exports. Replayed the SQLite [detection](part2-incident/detection.sql) against the provided JSONL. |
-| 3. Secrets | Wrote the [target design](part3-secrets/DESIGN.md), Terraform, ESO and workload manifests, [rotation runbook](part3-secrets/ROTATION.md), Argo and CI guardrails, and [review of the draft](part3-secrets/AI-REVIEW.md). |
-| 4. Service | Ran history, SAST and dependency scans and [triaged their output](part4-vulnscan/SCAN.md). [The diff](part4-vulnscan/fixes.diff) removes cloud-privileged PR tests and secures import. |
-| 5. Platform | [Ranked the risks](part5-design/DESIGN.md) and mapped the first six months of remediation to audit evidence and named owners. |
+| **1. Cloudflare, WAF and the network path** | [Log findings and queries](part1-cloudflare/FINDINGS.md), [WAF and rate-limit Terraform](part1-cloudflare/zone.tf), [origin security groups](part1-cloudflare/network/alb-sg.tf), [network design](part1-cloudflare/NETWORK.md) and [cutover plan](part1-cloudflare/ROLLOUT.md). |
+| **2. Leaked AWS key incident** | [UTC timeline, data exposure, containment and manager update](part2-incident/INCIDENT.md) and [the detection query](part2-incident/detection.sql) replayed against the supplied CloudTrail records. |
+| **3. Secrets, rotation and delivery guardrails (Argo CD, CI)** | [Current findings](part3-secrets/FINDINGS.md), [target design](part3-secrets/DESIGN.md), [Terraform](part3-secrets/terraform), [Kubernetes manifests](part3-secrets/k8s), [rotation runbook](part3-secrets/ROTATION.md), [rollout](part3-secrets/PLAN.md), [developer guide](part3-secrets/DEV-GUIDE.md), [Argo CD](part3-secrets/argocd), [CI](part3-secrets/ci) and [AI draft review](part3-secrets/AI-REVIEW.md). |
+| **4. Vulnerability scan, triage and fix** | [Scanner commands, versions, evidence, triage, release note and CI gate](part4-vulnscan/SCAN.md) and [the tested patch](part4-vulnscan/fixes.diff). |
+| **5. Security design for the whole platform** | [Trust boundaries, ranked risks, six-month plan, ownership and audit evidence](part5-design/DESIGN.md). |
+| **Setup. Repository and automated checks** | This README, [AI usage and verification](AI-USAGE.md), [local checks](scripts/check.sh) and [GitHub Actions workflow](.github/workflows/check.yml). See validation status below. |
 
 ## Validation and limits
 
