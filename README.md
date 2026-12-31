@@ -15,7 +15,7 @@ Start with the [export incident](part2-incident/INCIDENT.md) and [WordPress evid
 
 The 62 linked cases give optional reproduction steps. Eight screenshots show local summaries. Source excerpts stay private. I verified the 25 inputs against the original archive and replayed the detector on all 40 CloudTrail records.
 
-Use `scripts/check.sh` with Terraform 1.12.2, actionlint 1.7.7, Gitleaks 8.24.3, Python 3 and PyYAML 6.0.5. The checks workflow runs the same script. Checks include Terraform validation and mock plans, YAML and workflow checks, evidence links, eight delivery tests, five offline DNS plans and secret scanning. The full check script passed locally, and all six quote-service tests passed in a clean environment with the declared dependencies. Hosted CI remains unverified.
+Use `scripts/check.sh` with Terraform 1.12.2, actionlint 1.7.7, Gitleaks 8.24.3, Python 3 and PyYAML 6.0.5. The checks workflow runs the same script. Checks include Terraform validation and mock plans, YAML and workflow checks, evidence links, eight delivery tests, five offline DNS plans and secret scanning. The full check script passed locally, and all six quote-service tests passed in a clean environment with the declared dependencies. Open [Submission checks](https://github.com/kbrphani/security-engineering-takehome/actions/workflows/check.yml) to see the latest result for `main`.
 
 I separately checked nine objects, including a locally rendered workload, against the Kubernetes 1.34, Argo CD 3.6 and External Secrets 1.0 schemas. Static validation cannot prove runtime authorization or failover.
 

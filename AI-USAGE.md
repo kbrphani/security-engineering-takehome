@@ -6,7 +6,7 @@ The first AI draft classified all 36 skipped API searches as SQL probes. Filteri
 
 A second check caught an incorrect Python version claim. The installed Flask and Werkzeug pins both allow Python 3.8. The updated PyYAML pin requires 3.10 or later. The patch uses 3.12, matching the local tests.
 
-The screenshots are browser captures of locally generated summaries. Python grouped the original exercise records, parsed configuration and read redacted scanner results. Playwright captured the tables offline. Cloud services and hosted CI were outside the test environment.
+The screenshots are browser captures of locally generated summaries. Python grouped the original exercise records, parsed configuration and read redacted scanner results. Playwright captured the tables offline. The local checks used no live cloud workloads. The first GitHub Actions run caught a missing Linux checksum for the Cloudflare provider. AI assistant used Terraform to add verified Linux checksums for the pinned Cloudflare and AWS providers and updated the validation workflow to use Node 24 actions.
 
 A separate offline review compared the original credential values with the submission and Git history. I used detect-secrets with network verification disabled and local macOS Vision text recognition for the screenshots. The payment value in the handoff was easy to miss with Gitleaks alone.
 
