@@ -8,4 +8,6 @@ A second check caught an incorrect Python version claim. The installed Flask and
 
 The screenshots are browser captures of locally generated summaries. Python grouped the original exercise records, parsed configuration and read redacted scanner results. Playwright captured the tables offline. Cloud services and hosted CI were outside the test environment.
 
+A separate offline review compared the original credential values with the submission and Git history. I used detect-secrets with network verification disabled and local macOS Vision text recognition for the screenshots. The payment value in the handoff was easy to miss with Gitleaks alone.
+
 The [review of the supplied AI design](part3-secrets/AI-REVIEW.md) records additional errors in the exercise draft, including its IRSA trust condition and the rotation plan's failure to preserve existing pod credentials.

@@ -2,6 +2,8 @@
 
 **Treat the WordPress host as compromised.** The first suspicious PHP response appears at 01:28:30 UTC on 7 July. Over the next seven days, the same file returned process identity, host details and configuration snippets. Preserve the host and isolate it while serving a clean copy of the blog. The initial entry point is unknown.
 
+The six configuration notes warrant a credential review. In `http-requests.jsonl`, lines 261, 274 and 1711 mention `DB_PASSWORD`. Lines 397, 1918 and 2159 mention `AWS_ACCESS_KEY_ID` and `DB_HOST`. The notes show ellipses in place of values. They cannot establish what the caller saw. Identify the database account and AWS identity available to the host, review access logs and replace exposed credentials from a clean system.
+
 ## What the edge allowed
 
 All counts refer to the 2,703 sampled requests from 7–13 July 2026 UTC. Locations below are paths on `api.learnapp.example` or, for `/blog/`, `www.learnapp.example`. The exercise author supplied `responseNote` summaries. These are the only evidence of response content.
