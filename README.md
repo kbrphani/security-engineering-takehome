@@ -12,6 +12,6 @@ Start with the [export incident](part2-incident/INCIDENT.md) and [WordPress evid
 
 ## Validation and limits
 
-Use `scripts/check.sh` with Terraform 1.12.2, actionlint 1.7.7, Gitleaks 8.24.3, Python 3 and PyYAML 6.0.5. The checks workflow runs the same script. Local checks cover provider validation, Terraform formatting, strict YAML parsing, Actions linting and secret scanning. The quote-service patch was tested independently. The workflow has yet to run on GitHub.
+Use `scripts/check.sh` with Terraform 1.12.2, actionlint 1.7.7, Gitleaks 8.24.3, Python 3 and PyYAML 6.0.5. The checks workflow runs the same script. Local checks cover provider validation, Terraform formatting, strict YAML parsing, Actions linting and secret scanning. The full check script passed locally, and all six quote-service tests passed in a clean environment with the declared dependencies. The workflow has yet to run on GitHub.
 
 Cloudflare rule matching and EKS rotation still need staging. The handoff does not include a test account, a running cluster, build context for Orders or a deployable rotation Lambda artifact. The runbooks specify the required inputs and trust boundaries. Docker image scanning and transitive dependency resolution were outside the completed quote-service checks. The scan report gives remaining release blockers. No exercise files, logs, bundle content beyond the proposed diff, or secret values are included. Review [AI usage](AI-USAGE.md) before sharing.

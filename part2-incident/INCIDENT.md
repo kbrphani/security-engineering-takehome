@@ -14,6 +14,8 @@
 
 The four positive `GetObject` events have `additionalEventData.bytesTransferredOut` of 48,213,077, 48,302,911, 48,391,450 and 48,455,012. Match the key ID in `CreateAccessKey.responseElements.accessKey` to the 8 and 9 July events. Each snapshot contains name, email, country and subscription status. Count unique people across snapshots from a restricted copy. The logs show no unauthorized writes in the supplied slice. The policy allowed writes to both buckets, so check object versions, checksums and delivery manifests for possible tampering. Look across all regions, trails, bucket data events and subsequent time windows for further reads, writes, keys or sessions. Avoid assuming that different IPs identify different people.
 
+The detection replay returned 22 events. The first was the 09:19:44 identity check, 7 minutes 44 seconds after publication and before the first S3 read. The detector keys on the IAM principal and expected job network, so the second key is covered automatically.
+
 ## Containment and recovery
 
 1. Declare the incident. Page on-call, the job owner, privacy/legal and the incident lead. Open a restricted evidence store. Record timestamps, key IDs and current IAM state, and preserve CloudTrail, S3 audit data, the commit and the GitHub alert. Start the privacy clock and impact assessment immediately.

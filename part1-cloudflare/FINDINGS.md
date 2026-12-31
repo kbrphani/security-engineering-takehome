@@ -12,9 +12,9 @@ Start with the WordPress host. Its responses show commands executing as the web 
 | Medium | **WordPress password guessing.** Two NL addresses (`203.0.113.45–46`, AS64500) sent 260 login POSTs and 12 GETs. The POST response notes show incorrect passwords. | All POSTs passed. All 12 GET challenges failed. | Put staff login and admin behind identity-based access with MFA, preserve agency access through named accounts, and review WordPress authentication logs. |
 | Medium | **XML-RPC amplification.** The same two sources sent 150 multicall POSTs. The response notes suggest about 500 subcalls each, or roughly 75,000 authentication checks. | All passed the edge. The subcalls returned fault 403. | Disable multicall or retire the plugin. Default to blocking XML-RPC at the edge. Reopen only for a confirmed integration with fixed egress and origin-side restrictions. |
 | Low | **Reconnaissance.** Across AS14061, AS16509 and AS396982, 16 dotfile, 6 legacy API, 4 WordPress config and 4 PHP info requests probed common exposure points. | All 30 blocked; direct-origin traffic is outside these logs. | Exclude dotfiles and backups from deploy artifacts and retire the old route at the application. |
-| High | **Customer impact.** All 85 media requests with the known plain Android downloader user agent were blocked. The remaining 122 media requests got 200. A separate login burst from school NAT `203.0.113.150` got 30 successes and 14 rate limits within 55 seconds. | The UA heuristic and low login cap hit legitimate traffic. | Remove the generic UA block and use a higher emergency IP cap with account-level protection. |
+| High | **Customer impact.** All 85 media requests with the known plain Android downloader user agent were blocked. The remaining 122 media requests got 200. A separate login burst from an IP consistent with a school NAT `203.0.113.150` got 30 successes and 14 rate limits within 55 seconds. | The UA heuristic and low login cap hit legitimate traffic. | Remove the generic UA block and use a higher emergency IP cap with account-level protection. |
 
-The voucher gap uses the second Pro rate-limit slot. The narrow host/path counter starts at **12 requests per 10 seconds**, with a 60-second mitigation. It catches bursts while leaving room for ordinary retries. The observed source averages less than one request per minute across the cohort, so the temporary source block and the account-level controls address the observed low-and-slow pattern. Replay the actual sample and use full staging/production baselines before treating any proposed threshold as tuned. Login uses **60 per 10 seconds** on the exact login route as a coarse flood backstop. The 44-request school sample fits below that ceiling even if it clusters into one window. Count by IP and colo, with no method, IP, UA or response predicate in either rate rule. [Cloudflare rate limiting availability](https://developers.cloudflare.com/waf/rate-limiting-rules/)
+The voucher gap uses the second Pro rate-limit slot. The narrow host/path counter starts at **12 requests per 10 seconds**, with a 60-second mitigation. It catches bursts while leaving room for ordinary retries. The observed source peaked at two requests in any rolling 10-second window across the sampled records, so the temporary source block and the account-level controls address the observed low-and-slow pattern. Replay the actual sample and use full staging/production baselines before treating any proposed threshold as tuned. Login uses **60 per 10 seconds** on the exact login route as a coarse flood backstop. The 44-request school sample fits below that ceiling even if it clusters into one window. Count by IP and colo, with no method, IP, UA or response predicate in either rate rule. [Cloudflare rate limiting availability](https://developers.cloudflare.com/waf/rate-limiting-rules/)
 
 ## Tokens in media URLs
 
@@ -30,6 +30,7 @@ Run from the provided `part1-cloudflare` folder. This groups the original 2,703 
 ```python
 import collections as c
 import json
+from datetime import datetime
 from urllib.parse import parse_qs
 
 with open("http-requests.jsonl") as source:
@@ -48,6 +49,18 @@ groups = {
                                             "Block wp-config probes", "Block PHP outside WordPress"},
     "media": lambda r: r["path"] == "/api/v1/media/download",
 }
+voucher_times = sorted(
+    datetime.fromisoformat(r["ts"]) for r in rows if groups["vouchers"](r)
+)
+window = c.deque()
+peak = 0
+for now in voucher_times:
+    while window and (now - window[0]).total_seconds() >= 10:
+        window.popleft()
+    window.append(now)
+    peak = max(peak, len(window))
+print("Voucher peak per rolling ten seconds:", peak)
+
 for name, match in groups.items():
     hits = [r for r in rows if match(r)]
     print(name, len(hits), min(r["ts"] for r in hits), max(r["ts"] for r in hits))
