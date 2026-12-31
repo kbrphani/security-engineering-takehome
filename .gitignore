@@ -43,3 +43,12 @@ tfplan
 *.sarif
 *.gitleaks.json
 .venv/
+
+# Original exercise data and reference material
+CONTEXT.md
+CURRENT.md
+leaked-commit.diff
+platform-gitops/
+ai-draft/
+quote-service.bundle
+quote-service/

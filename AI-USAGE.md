@@ -1,17 +1,19 @@
-# AI usage
+# AI assistance and verification
 
-AI assistant assisted with reading the handoff, aggregating Cloudflare and CloudTrail logs, drafting the findings and runbooks, and writing the defensive Terraform, manifests, workflows and service patch. Python and SQLite produced the evidence counts and alert replay. Terraform, actionlint, Gitleaks, Bandit, pip-audit and pytest checked the implementation or findings. I consulted vendor documentation and advisory records for behavior that the exercise files could not establish.
+I used AI assistant to help analyze the exercise, draft the reports, write code and review changes. The checks below used the supplied files, local tools and GitHub Actions.
 
-The first AI draft classified all 36 skipped API searches as SQL probes. Filtering only by source and path caused the mistake. Decoding the query field showed 18 SQL attempts, 11 traversal probes and 7 JNDI probes. All 36 had a JNDI marker in the user agent. The [revised query](part1-cloudflare/FINDINGS.md#evidence-queries) counts the two fields separately.
+| Part | Where AI assistant helped | How I checked the work |
+| --- | --- | --- |
+| 1. Cloudflare | Grouped requests and drafted WAF, tunnel and network changes. | Recounted requests with Python. Tested Terraform and replayed DNS changes against synthetic state. |
+| 2. Incident | Built the timeline and drafted the detection rule. | Replayed the [SQL](part2-incident/detection.sql) in SQLite against all 40 events. It matched 22 and excluded all 18 expected job calls. |
+| 3. Secrets | Drafted policies, manifests, rotation steps and delivery checks. | Reviewed permissions against the source files, validated Terraform and ran eight delivery tests. |
+| 4. Quote service | Helped triage findings and prepare the patch. | Compared Gitleaks, Bandit and pip-audit results with the code. Applied the patch to a clean copy and ran six tests. |
+| 5. Platform | Organized the risks and phased plan. | Compared priorities with the findings from Parts 1–4 and the staffing, budget and audit deadlines. |
 
-A second check caught an incorrect Python version claim. The installed Flask and Werkzeug pins both allow Python 3.8. The updated PyYAML pin requires 3.10 or later. The patch uses 3.12, matching the local tests.
+## A correction that changed the findings
 
-The screenshots are browser captures of locally generated summaries. Python grouped the original exercise records, parsed configuration and read redacted scanner results. Playwright captured the tables offline. The local checks used no live cloud workloads. The first GitHub Actions run caught a missing Linux checksum for the Cloudflare provider. AI assistant used Terraform to add verified Linux checksums for the pinned Cloudflare and AWS providers and updated the validation workflow to use Node 24 actions.
+The first draft classified all 36 skipped API searches as SQL probes. It grouped by source and path, and every user agent contained a JNDI marker. Decoding the search parameter separately changed the counts. The requests contained **18 SQL attempts, 11 traversal probes and 7 JNDI probes**. The [corrected query](part1-cloudflare/FINDINGS.md#evidence-queries) separates the two fields.
 
-A separate offline review compared the original credential values with the submission and Git history. I used detect-secrets with network verification disabled and local macOS Vision text recognition for the screenshots. The payment value in the handoff was easy to miss with Gitleaks alone.
+## Evidence and privacy
 
-The [review of the supplied AI design](part3-secrets/AI-REVIEW.md) records additional errors in the exercise draft, including its IRSA trust condition and the rotation plan's failure to preserve existing pod credentials.
-
-AI assistant helped revise the tunnel routes, payment checks, image promotion and rotation instructions. The first workflow relied on the scanner that missed the payment value. I checked the new guard against the original file and synthetic references. Mock plans also caught an invalid Terraform function in the first test. I kept the source-capture draft private and carried its numbered checks into this branch from the last commit before those captures. Earlier commits are intact.
-
-A mock plan missed a DNS replacement. I reproduced it with the pinned provider and synthetic state. AI assistant helped split the requested address conversion from verified readback and add rollback tests. A second Git test exposed a scaling failure when staging was ahead. I also compared the old and proposed Argo identities and kept the original production owner.
+Playwright captured local summary tables generated from the exercise records and redacted scan results. I used offline secret checks and text recognition to review the submission and screenshots. Gitleaks alone missed a payment value in the supplied material, so the [delivery guard](part3-secrets/ci/guard.py) also checks for literal payment keys.
