@@ -11,11 +11,11 @@ index 1b2fa7a..8811c4d 100644
 +    branches: [main]
 +  push:
      branches: [main]
- 
+
  permissions:
 -  id-token: write
    contents: read
- 
+
  jobs:
    test:
      runs-on: ubuntu-latest
@@ -40,7 +40,7 @@ index c1f504b..1b49c8e 100644
 @@ -1,4 +1,4 @@
 -FROM python:3.8
 +FROM python:3.12
- 
+
  WORKDIR /app
  COPY requirements.txt .
 diff --git a/app.py b/app.py
@@ -56,13 +56,13 @@ index c2945ee..a84c4d0 100644
  import subprocess
 @@ -10,6 +11,8 @@ from flask import Flask, g, jsonify, request
  DB_PATH = os.environ.get("QUOTES_DB", "quotes.db")
- 
+
  app = Flask(__name__)
 +app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
 +app.config["QUOTE_IMPORT_TOKEN"] = os.environ.get("QUOTE_IMPORT_TOKEN")
  _cache = {}
- 
- 
+
+
 @@ -84,15 +87,40 @@ def search_quotes():
  @app.post("/api/quotes/import")
  def import_quotes():
