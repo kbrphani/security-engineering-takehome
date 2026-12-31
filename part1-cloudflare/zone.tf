@@ -1,0 +1,153 @@
+terraform {
+  required_version = ">= 1.5.0"
+  required_providers {
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = "~> 4.52.0"
+    }
+  }
+}
+
+variable "zone_id" {
+  type        = string
+  description = "Cloudflare zone id of learnapp.example"
+  default     = "0123456789abcdef0123456789abcdef"
+}
+
+variable "temporary_abuse_blocks" {
+  description = "Enable only during active incident triage. Review or remove within 72 hours."
+  type        = bool
+  default     = true
+}
+
+variable "allow_xmlrpc_integration" {
+  description = "Set only after confirming fixed vendor egress and origin authentication."
+  type        = bool
+  default     = false
+}
+
+variable "xmlrpc_vendor_ip" {
+  type        = string
+  description = "The verified vendor's single egress IPv4 address."
+  default     = "192.0.2.254"
+  validation {
+    condition     = can(cidrnetmask("${var.xmlrpc_vendor_ip}/32"))
+    error_message = "Use a single IPv4 address."
+  }
+}
+
+locals {
+  api = "http.host eq \"api.learnapp.example\""
+  blog = "http.host eq \"www.learnapp.example\""
+  xmlrpc_exception = var.allow_xmlrpc_integration ? " and ip.src ne ${var.xmlrpc_vendor_ip}" : ""
+}
+
+resource "cloudflare_ruleset" "custom_waf" {
+  zone_id     = var.zone_id
+  name        = "learnapp custom WAF"
+  description = "Custom firewall rules"
+  kind        = "zone"
+  phase       = "http_request_firewall_custom"
+
+  rules {
+    description = "Deny executable PHP paths under WordPress uploads"
+    expression  = "(${local.blog} and starts_with(lower(http.request.uri.path), \"/blog/wp-content/uploads/\") and lower(http.request.uri.path) contains \".php\")"
+    action      = "block"
+    enabled     = true
+  }
+
+  rules {
+    description = "Deny WordPress XML-RPC except a verified integration"
+    expression  = "(${local.blog} and lower(http.request.uri.path) contains \"/xmlrpc.php\"${local.xmlrpc_exception})"
+    action      = "block"
+    enabled     = true
+  }
+
+  rules {
+    description = "Challenge interactive WordPress login outside office"
+    expression  = "(${local.blog} and http.request.uri.path eq \"/blog/wp-login.php\" and not ip.src in {192.0.2.0/28})"
+    action      = "managed_challenge"
+    enabled     = true
+  }
+
+  rules {
+    description = "Block observed API search, login and voucher abuse sources"
+    expression  = "(${local.api} and ((http.request.uri.path eq \"/api/v1/search\" and ip.src eq 203.0.113.200) or (http.request.uri.path eq \"/api/v1/auth/login\" and ip.src.asnum eq 64501) or (http.request.uri.path eq \"/api/v2/vouchers/check\" and ip.src eq 198.51.100.77)))"
+    action      = "block"
+    enabled     = var.temporary_abuse_blocks
+  }
+  rules {
+    description = "Block sanctioned countries"
+    expression  = "(ip.src.country in {\"KP\" \"IR\" \"SY\" \"CU\"})"
+    action      = "block"
+    enabled     = true
+  }
+
+  rules {
+    description = "Block dotfiles"
+    expression  = "(http.request.uri.path contains \"/.env\") or (http.request.uri.path contains \"/.git\")"
+    action      = "block"
+    enabled     = true
+  }
+
+  rules {
+    description = "Block wp-config probes"
+    expression  = "(http.request.uri.path contains \"wp-config\")"
+    action      = "block"
+    enabled     = true
+  }
+
+  rules {
+    description = "Block WebDAV methods"
+    expression  = "(http.request.method in {\"PROPFIND\" \"MKCOL\" \"COPY\" \"MOVE\"})"
+    action      = "block"
+    enabled     = true
+  }
+
+  rules {
+    description = "Block legacy API v0"
+    expression  = "(starts_with(http.request.uri.path, \"/api/v0/\"))"
+    action      = "block"
+    enabled     = true
+  }
+
+  rules {
+    description = "Block PHP outside WordPress"
+    expression  = "(http.request.uri.path contains \".php\" and not starts_with(http.request.uri.path, \"/blog/\"))"
+    action      = "block"
+    enabled     = true
+  }
+}
+
+resource "cloudflare_ruleset" "rate_limit" {
+  zone_id     = var.zone_id
+  name        = "learnapp rate limits"
+  kind        = "zone"
+  phase       = "http_ratelimit"
+
+  rules {
+    description = "Login flood backstop"
+    expression  = "(${local.api} and http.request.uri.path eq \"/api/v1/auth/login\")"
+    action      = "block"
+    ratelimit {
+      characteristics     = ["cf.colo.id", "ip.src"]
+      period              = 10
+      requests_per_period = 60
+      mitigation_timeout  = 60
+    }
+    enabled = true
+  }
+
+  rules {
+    description = "Voucher check flood backstop"
+    expression  = "(${local.api} and http.request.uri.path eq \"/api/v2/vouchers/check\")"
+    action      = "block"
+    ratelimit {
+      characteristics     = ["cf.colo.id", "ip.src"]
+      period              = 10
+      requests_per_period = 12
+      mitigation_timeout  = 60
+    }
+    enabled = true
+  }
+}
