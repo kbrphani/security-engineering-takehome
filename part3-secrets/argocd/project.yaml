@@ -27,13 +27,13 @@ spec:
         - p, proj:orders:developers, applications, get, orders/orders-api-staging, allow
         - p, proj:orders:developers, applications, sync, orders/orders-api-staging, allow
         - p, proj:orders:developers, applications, rollback, orders/orders-api-staging, allow
-        - p, proj:orders:developers, applications, get, orders/orders-api-prod, allow
+        - p, proj:orders:developers, applications, get, orders/orders-api, allow
     - name: release-managers
       groups: [orders-release-managers]
       policies:
         - p, proj:orders:release-managers, applications, get, orders/orders-api-staging, allow
         - p, proj:orders:release-managers, applications, sync, orders/orders-api-staging, allow
         - p, proj:orders:release-managers, applications, rollback, orders/orders-api-staging, allow
-        - p, proj:orders:release-managers, applications, get, orders/orders-api-prod, allow
-        - p, proj:orders:release-managers, applications, sync, orders/orders-api-prod, allow
-        - p, proj:orders:release-managers, applications, rollback, orders/orders-api-prod, allow
+        - p, proj:orders:release-managers, applications, get, orders/orders-api, allow
+        - p, proj:orders:release-managers, applications, sync, orders/orders-api, allow
+        - p, proj:orders:release-managers, applications, rollback, orders/orders-api, allow

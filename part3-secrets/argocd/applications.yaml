@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: orders-api-prod
+  name: orders-api
   namespace: argocd
 spec:
   project: orders
@@ -20,7 +20,12 @@ spec:
       jsonPointers:
         - /spec/template/metadata/annotations/reloader.stakater.com~1last-reloaded-from
   syncPolicy:
+    automated:
+      enabled: false
+      prune: false
+      selfHeal: false
     syncOptions:
+      - FailOnSharedResource=true
       - RespectIgnoreDifferences=true
 ---
 apiVersion: argoproj.io/v1alpha1
@@ -45,5 +50,10 @@ spec:
       jsonPointers:
         - /spec/template/metadata/annotations/reloader.stakater.com~1last-reloaded-from
   syncPolicy:
+    automated:
+      enabled: false
+      prune: false
+      selfHeal: false
     syncOptions:
+      - FailOnSharedResource=true
       - RespectIgnoreDifferences=true

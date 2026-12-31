@@ -110,8 +110,11 @@ def review(base):
         image(release.read_text(), env)
     changed = subprocess.check_output(["git", "diff", "--name-only", "-z", base, "HEAD"]).split(b"\0")
     if production.encode() in changed:
-        previous = subprocess.check_output(["git", "show", base + ":" + stage], text=True)
-        promote(previous, Path(production).read_text())
+        current = Path(production).read_text()
+        prior = subprocess.check_output(["git", "show", base + ":" + production], text=True)
+        if image(prior, "production") != image(current, "production"):
+            previous = subprocess.check_output(["git", "show", base + ":" + stage], text=True)
+            promote(previous, current)
     print("build=" + str(any(p.startswith(b"services/orders-api/") for p in changed)).lower())
 
 
