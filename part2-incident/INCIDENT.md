@@ -15,11 +15,13 @@
 
 ## Evidence and impact
 
+Each case links to three checks against the original material. Key A is the original. Key B was created during the incident.
+
 | Description | Location | Impact | Recommendation | PoC steps |
 |---|---|---|---|---|
-| AWS access key published and alert missed | Original `leaked-commit.diff:15–16` and `CONTEXT.md:5–12` | The first outside call occurred 7m 44s after publication. Discovery followed publication by 44h 48m. | Replace the static key with a workload role. Page a named responder on secret alerts. | The diff shows the access key ID and redacts the secret. Match the ID locally to the initial CloudTrail events. Subtract publication time from the timestamp on CloudTrail line 13. |
-| Second key created | `CONTEXT.md:25–27` and `cloudtrail.jsonl:26,34–36,40` | Disabling just the original leaves a second route to the data. | Disable both keys and remove self-service key administration. | Compare `responseElements.accessKey.accessKeyId` on line 26 with `userIdentity.accessKeyId` on the later four calls. All four match. |
-| Unauthorized personal data reads | `CONTEXT.md:11,20–24` and CloudTrail lines 23, 24, 36, 40 | Each snapshot contains names, emails, countries and subscription status. The unique person count is unknown. | Involve Privacy now. Deduplicate affected accounts using a restricted copy. Limit the job to its required prefixes. | Select successful `GetObject` events and total `additionalEventData.bytesTransferredOut`. Check object dates, source and key against the timeline. |
+| [I01](evidence/README.md#i01) AWS access key published and alert missed | Original `leaked-commit.diff:15–16` and `CONTEXT.md:5–12` | The first outside call occurred 7m 44s after publication. Discovery followed publication by 44h 48m. | Replace the static key with a workload role. Page a named responder on secret alerts. | The diff shows the access key ID and redacts the secret. Match the ID locally to the initial CloudTrail events. Subtract publication time from the timestamp on CloudTrail line 13. |
+| [I02](evidence/README.md#i02) Second key created | `CONTEXT.md:25–27` and `cloudtrail.jsonl:26,34–36,40` | Disabling just the original leaves a second route to the data. | Disable both keys and remove self-service key administration. | Compare `responseElements.accessKey.accessKeyId` on line 26 with `userIdentity.accessKeyId` on the later four calls. All four match. |
+| [I03](evidence/README.md#i03) Unauthorized personal data reads | `CONTEXT.md:11,20–24` and CloudTrail lines 23, 24, 36, 40 | Each snapshot contains names, emails, countries and subscription status. The unique person count is unknown. | Involve Privacy now. Deduplicate affected accounts using a restricted copy. Limit the job to its required prefixes. | Select successful `GetObject` events and total `additionalEventData.bytesTransferredOut`. Check object dates, source and key against the timeline. |
 
 ![Redacted local replay of successful object reads, with bytes and key labels](evidence/reads.png)
 

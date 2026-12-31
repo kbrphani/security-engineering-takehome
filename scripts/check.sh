@@ -9,6 +9,7 @@ for directory in part1-cloudflare part1-cloudflare/network part3-secrets/terrafo
 done
 
 python3 scripts/check-yaml.py
+python3 scripts/check-evidence.py
 actionlint -color .github/workflows/check.yml part3-secrets/ci/deploy.yml
 gitleaks git --redact --no-banner --log-opts=--all .
 gitleaks dir --redact --no-banner .
