@@ -1,0 +1,49 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orders-api-prod
+  namespace: argocd
+spec:
+  project: orders
+  source:
+    repoURL: https://github.com/learnapp/platform-gitops.git
+    targetRevision: main
+    path: apps/orders-api/production
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: orders
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: orders-api
+      namespace: orders
+      jsonPointers:
+        - /spec/template/metadata/annotations/reloader.stakater.com~1last-reloaded-from
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orders-api-staging
+  namespace: argocd
+spec:
+  project: orders
+  source:
+    repoURL: https://github.com/learnapp/platform-gitops.git
+    targetRevision: main
+    path: apps/orders-api/staging
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: orders-staging
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: orders-api
+      namespace: orders-staging
+      jsonPointers:
+        - /spec/template/metadata/annotations/reloader.stakater.com~1last-reloaded-from
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true

@@ -1,0 +1,4 @@
+reloader:
+  watchGlobally: false
+  autoReloadAll: false
+  reloadStrategy: annotations

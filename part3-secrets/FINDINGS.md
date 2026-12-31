@@ -1,0 +1,12 @@
+# Secrets and delivery findings
+
+| Severity | Finding and evidence | Why it matters |
+|---|---|---|
+| Critical | `platform-gitops/.github/workflows/deploy.yml:3–5,12–21` uses the static 2023-era AWS key in a job that also runs for pull requests. `iam/gha-deploy-policy.json:4–6` allows all secrets and ECR actions across the account. | A workflow change in a context that receives repository secrets can expose production credentials or change published images. GitHub normally withholds secrets from fork PRs. Internal PRs and main retain this trust exposure. |
+| High | `platform-gitops/apps/payments/values.yaml:8–9` has a live-shaped PSP credential in plaintext. | In a real repository, clone access and Git history give readers the credential. The supplied value is an exercise example. Revoke a real counterpart before cleaning history. |
+| High | `platform-gitops/docs/secrets-runbook.md:5–13` puts values in chat, local shell arguments, client-side apply and a shared password note, using cluster-admin. | Values spread across systems and operator accounts. Client-side apply can store the Secret payload in the last-applied annotation. |
+| High | `platform-gitops/docs/secrets-runbook.md:12–16` has manual restarts and on-request rotation only. `apps/orders-api/deployment.yaml:21–29` fixes the username and reads the password once. | Rotation without credential overlap can make all three pods fail fresh connections while old pooled connections still look healthy. |
+| High | `platform-gitops/argocd/application-orders-api.yaml:7–16` uses the shared default project, tracks main and auto-prunes. | There is no team-specific source, destination or resource boundary in the application. Review actual default-project restrictions before measuring blast radius. |
+| Medium | `platform-gitops/apps/orders-api/deployment.yaml:14,17` uses the default service account and a mutable-looking image reference. | A shared identity obscures ownership. The image tag needs registry immutability or a digest to make the reviewed image independently verifiable. |
+| Medium | `platform-gitops/apps/orders-api/deployment.yaml:7–31` has no readiness check for fresh database authentication. | A rolling update can direct traffic to pods before they prove they can use a rotated credential. |
+| Low | `platform-gitops/docs/secrets-runbook.md:3–6,15–16` requires platform tickets, with two working days typical and no rotation inventory. | The delay encourages bypasses and leaves ownership, expiry and rotation evidence hard to prove. |

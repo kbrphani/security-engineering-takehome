@@ -37,8 +37,8 @@ variable "xmlrpc_vendor_ip" {
 }
 
 locals {
-  api = "http.host eq \"api.learnapp.example\""
-  blog = "http.host eq \"www.learnapp.example\""
+  api              = "http.host eq \"api.learnapp.example\""
+  blog             = "http.host eq \"www.learnapp.example\""
   xmlrpc_exception = var.allow_xmlrpc_integration ? " and ip.src ne ${var.xmlrpc_vendor_ip}" : ""
 }
 
@@ -120,10 +120,10 @@ resource "cloudflare_ruleset" "custom_waf" {
 }
 
 resource "cloudflare_ruleset" "rate_limit" {
-  zone_id     = var.zone_id
-  name        = "learnapp rate limits"
-  kind        = "zone"
-  phase       = "http_ratelimit"
+  zone_id = var.zone_id
+  name    = "learnapp rate limits"
+  kind    = "zone"
+  phase   = "http_ratelimit"
 
   rules {
     description = "Login flood backstop"

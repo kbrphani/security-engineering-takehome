@@ -1,0 +1,5 @@
+# Add a new secret in 3 steps
+
+1. Run the service's secret request template in the developer portal. Enter the owning service, purpose, environments, expected fields and rotation owner. It creates a PR with metadata, namespace policy and the app's Secret reference. Use a placeholder value in development that has no production privileges.
+2. Populate the value through the approved issuer integration. For third-party credentials, the provider owner writes directly to Secrets Manager through the environment's audited writer role. The writer may set the value for the approved path without reading it back. For database credentials, the platform bootstrap flow issues it. Git, CI logs, chat and tickets carry only the secret name.
+3. Merge after service-owner review, validate the staging rollout and promote by digest. Check the ExternalSecret Ready condition and the service's fresh connection test. If a rollout stalls, page the on-call owner and share the secret name and deployment status. The platform template and pre-approved issuer workflow make the normal path same-day without a ticket.

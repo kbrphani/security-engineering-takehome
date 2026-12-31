@@ -1,0 +1,81 @@
+name: Orders image delivery
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+env:
+  AWS_REGION: eu-west-1
+  ECR_REGISTRY: 111122223333.dkr.ecr.eu-west-1.amazonaws.com
+  ECR_REPOSITORY: orders-api
+  IMAGE_CONTEXT: services/orders-api
+
+jobs:
+  build-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      TRIVY_IMAGE: ${{ vars.TRIVY_IMAGE }}
+      GITLEAKS_IMAGE: ${{ vars.GITLEAKS_IMAGE }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate pinned scanner references
+        run: |
+          [[ "$TRIVY_IMAGE" =~ ^aquasec/trivy@sha256:[a-f0-9]{64}$ ]]
+          [[ "$GITLEAKS_IMAGE" =~ ^zricethezav/gitleaks@sha256:[a-f0-9]{64}$ ]]
+      - name: Scan commits for secrets
+        run: docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS_IMAGE" git --redact --no-banner /repo
+      - name: Build image
+        run: docker build --tag "orders-api:$GITHUB_SHA" "$IMAGE_CONTEXT"
+      - name: Scan the built image
+        run: |
+          docker save "orders-api:$GITHUB_SHA" -o "$RUNNER_TEMP/orders-image.tar"
+          docker run --rm -v "$RUNNER_TEMP:/scan:ro" "$TRIVY_IMAGE" image \
+            --input /scan/orders-image.tar --scanners vuln --severity HIGH,CRITICAL --exit-code 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: orders-image-${{ github.sha }}
+          path: ${{ runner.temp }}/orders-image.tar
+          retention-days: 1
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build-scan
+    runs-on: ubuntu-latest
+    environment: orders-image-publish
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: orders-image-${{ github.sha }}
+          path: ${{ runner.temp }}
+      - name: Publish the scanned image
+        env:
+          AWS_ROLE_ARN: arn:aws:iam::111122223333:role/orders-api-oidc-publish
+          AWS_ROLE_SESSION_NAME: orders-image-${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          token_file="$(mktemp)"
+          trap 'rm -f "$token_file"' EXIT
+          export AWS_WEB_IDENTITY_TOKEN_FILE="$token_file"
+          curl --fail --silent --show-error \
+            --header "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
+            | jq -er '.value' > "$token_file"
+          docker load -i "$RUNNER_TEMP/orders-image.tar"
+          image="$ECR_REGISTRY/$ECR_REPOSITORY:$GITHUB_SHA"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+          docker tag "orders-api:$GITHUB_SHA" "$image"
+          docker push "$image" | tee "$RUNNER_TEMP/ecr-push.log"
+          digest="$(awk '/digest: sha256:/ {for (i = 1; i < NF; i++) if ($i == "digest:") print $(i+1)}' "$RUNNER_TEMP/ecr-push.log" | tail -1)"
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "$ECR_REGISTRY/$ECR_REPOSITORY@$digest" >> "$GITHUB_STEP_SUMMARY"

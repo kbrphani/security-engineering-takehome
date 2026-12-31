@@ -1,0 +1,39 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: orders
+  namespace: argocd
+spec:
+  description: Orders team workloads
+  sourceRepos:
+    - https://github.com/learnapp/platform-gitops.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: orders
+    - server: https://kubernetes.default.svc
+      namespace: orders-staging
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: policy
+      kind: PodDisruptionBudget
+    - group: ""
+      kind: Service
+  roles:
+    - name: developers
+      groups: [orders-developers]
+      policies:
+        - p, proj:orders:developers, applications, get, orders/orders-api-staging, allow
+        - p, proj:orders:developers, applications, sync, orders/orders-api-staging, allow
+        - p, proj:orders:developers, applications, rollback, orders/orders-api-staging, allow
+        - p, proj:orders:developers, applications, get, orders/orders-api-prod, allow
+    - name: release-managers
+      groups: [orders-release-managers]
+      policies:
+        - p, proj:orders:release-managers, applications, get, orders/orders-api-staging, allow
+        - p, proj:orders:release-managers, applications, sync, orders/orders-api-staging, allow
+        - p, proj:orders:release-managers, applications, rollback, orders/orders-api-staging, allow
+        - p, proj:orders:release-managers, applications, get, orders/orders-api-prod, allow
+        - p, proj:orders:release-managers, applications, sync, orders/orders-api-prod, allow
+        - p, proj:orders:release-managers, applications, rollback, orders/orders-api-prod, allow
