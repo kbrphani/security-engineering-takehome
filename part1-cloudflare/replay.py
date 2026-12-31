@@ -8,8 +8,8 @@ import re
 import sys
 
 zone = Path(__file__).with_name("zone.tf").read_text()
-limits = list(map(int, re.findall(r"requests_per_period\s*= (\d+)", zone)))
-assert limits == [60, 12] and re.findall(r"\bperiod\s*= (\d+)", zone) == ["10", "10"]
+limits = list(map(int, re.findall(r"requests_per_period\s*= (?:local.auth_tuned \? )?(\d+)", zone)))
+assert limits == [60, 12] and re.findall(r"\bperiod\s*= (?:local.auth_tuned \? )?(\d+)", zone) == ["10", "10"]
 rule = next(line for line in zone.splitlines() if "auth/login" in line and "ip.src in" in line)
 blocks = [ip_network(x) for x in re.search(r"ip.src in \{([^}]+)", rule)[1].split()]
 voucher_ip = re.search(r"ip.src eq ([0-9.]+)", rule)[1]

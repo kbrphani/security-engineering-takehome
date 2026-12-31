@@ -46,17 +46,22 @@ variable "connector_secrets" {
 }
 
 variable "dns_routes" {
-  description = "Imported DNS records only. Keep each previous clean target for in-place rollback."
+  description = "One imported proxied record per host. Confirm address conversions only after DNS readback."
   type = map(object({
-    previous_type   = string
-    previous_target = string
-    use_tunnel      = bool
+    previous_type     = string
+    previous_target   = string
+    use_tunnel        = bool
+    address_on_tunnel = optional(bool, false)
   }))
   default = {}
   validation {
     condition = alltrue([for key, route in var.dns_routes :
       contains(["api", "admin", "blog"], key) && contains(["A", "AAAA", "CNAME"], route.previous_type) &&
-      length(trimspace(route.previous_target)) > 0
+      length(trimspace(route.previous_target)) > 0 && (
+        route.previous_type == "CNAME" ? !route.address_on_tunnel :
+        route.previous_type == "A" ? can(cidrnetmask("${route.previous_target}/32")) :
+        can(cidrhost("${route.previous_target}/128", 0))
+      )
     ])
     error_message = "Specify a verified previous address or CNAME for each route."
   }
@@ -129,17 +134,40 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "origin" {
   }
 }
 
+# v4.52 replaces records on type changes. For addresses, follow the verified
+# live type. Request a same-ID edit separately, with reconciliation paused.
+locals {
+  route_active = {
+    for k, r in var.dns_routes : k => r.previous_type == "CNAME" ? r.use_tunnel : r.address_on_tunnel
+  }
+}
+
 resource "cloudflare_record" "route" {
   for_each = var.dns_routes
   zone_id  = var.zone_id
   name     = local.hosts[each.key]
-  type     = each.value.use_tunnel ? "CNAME" : each.value.previous_type
-  content  = each.value.use_tunnel ? cloudflare_zero_trust_tunnel_cloudflared.origin[each.key].cname : each.value.previous_target
+  type     = local.route_active[each.key] ? "CNAME" : each.value.previous_type
+  content  = local.route_active[each.key] ? cloudflare_zero_trust_tunnel_cloudflared.origin[each.key].cname : each.value.previous_target
   proxied  = true
   ttl      = 1
 
   depends_on = [cloudflare_zero_trust_tunnel_cloudflared_config.origin, cloudflare_zero_trust_access_application.staff]
   lifecycle {
     prevent_destroy = true
+  }
+}
+
+# Reviewable instructions only. No provider call or secret in this output.
+output "pending_address_edits" {
+  description = "Review each change against live DNS. Preserve the record ID and all unrelated settings."
+  value = {
+    for k, r in var.dns_routes : k => {
+      record_id = cloudflare_record.route[k].id
+      name      = local.hosts[k]
+      type      = r.use_tunnel ? "CNAME" : r.previous_type
+      content   = r.use_tunnel ? cloudflare_zero_trust_tunnel_cloudflared.origin[k].cname : r.previous_target
+      proxied   = true
+      ttl       = 1
+    } if r.previous_type != "CNAME" && r.use_tunnel != r.address_on_tunnel
   }
 }

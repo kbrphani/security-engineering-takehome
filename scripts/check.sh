@@ -9,6 +9,7 @@ for directory in part1-cloudflare part1-cloudflare/network part3-secrets/terrafo
 done
 
 terraform -chdir=part1-cloudflare test -no-color
+python3 scripts/check-dns.py
 python3 scripts/check-yaml.py
 python3 scripts/check-evidence.py
 python3 part3-secrets/ci/test_guard.py

@@ -13,3 +13,5 @@ A separate offline review compared the original credential values with the submi
 The [review of the supplied AI design](part3-secrets/AI-REVIEW.md) records additional errors in the exercise draft, including its IRSA trust condition and the rotation plan's failure to preserve existing pod credentials.
 
 AI assistant helped revise the tunnel routes, payment checks, image promotion and rotation instructions. The first workflow relied on the scanner that missed the payment value. I checked the new guard against the original file and synthetic references. Mock plans also caught an invalid Terraform function in the first test. I kept the source-capture draft private and carried its numbered checks into this branch from the last commit before those captures. Earlier commits are intact.
+
+A mock plan missed a DNS replacement. I reproduced it with the pinned provider and synthetic state. AI assistant helped split the requested address conversion from verified readback and add rollback tests. A second Git test exposed a scaling failure when staging was ahead. I also compared the old and proposed Argo identities and kept the original production owner.

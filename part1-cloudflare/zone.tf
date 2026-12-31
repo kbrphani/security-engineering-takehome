@@ -14,6 +14,24 @@ variable "zone_id" {
   default     = "0123456789abcdef0123456789abcdef"
 }
 
+variable "edge_controls" {
+  description = "Enable independently after client checks. The first stage protects uploads and preserves the existing login limits."
+  type        = set(string)
+  default     = ["uploads"]
+  validation {
+    condition = length(setsubtract(var.edge_controls, [
+      "search", "uploads", "xmlrpc", "wp_post", "auth_tuned", "voucher_rate"
+    ])) == 0
+    error_message = "Unknown rollout control. See ROLLOUT.md."
+  }
+}
+
+variable "pause_auth_rate" {
+  description = "Emergency rollback for a verified rate-rule regression. Restore coverage after review."
+  type        = bool
+  default     = false
+}
+
 variable "temporary_abuse_blocks" {
   description = "Review every 72 hours. Retire after the account controls pass verification."
   type        = bool
@@ -48,6 +66,8 @@ variable "xmlrpc_vendor_ip" {
 }
 
 locals {
+  auth_tuned       = contains(var.edge_controls, "auth_tuned")
+  wp_method        = contains(var.edge_controls, "wp_post") ? "" : " and http.request.method eq \"GET\""
   api              = "http.host eq \"api.learnapp.example\""
   blog             = "http.host eq \"www.learnapp.example\""
   xmlrpc_exception = var.allow_xmlrpc_integration ? " and ip.src ne ${var.xmlrpc_vendor_ip}" : ""
@@ -74,26 +94,26 @@ resource "cloudflare_ruleset" "custom_waf" {
     description = "Reject JNDI lookup markers on the observed API search path"
     expression  = "(${local.api} and http.request.uri.path eq \"/api/v1/search\" and lower(http.user_agent) contains \"jndi:\")"
     action      = "block"
-    enabled     = true
+    enabled     = contains(var.edge_controls, "search")
   }
 
   rules {
     description = "Deny executable PHP paths under WordPress uploads"
     expression  = "(${local.blog} and starts_with(lower(http.request.uri.path), \"/blog/wp-content/uploads/\") and lower(http.request.uri.path) contains \".php\")"
     action      = "block"
-    enabled     = true
+    enabled     = contains(var.edge_controls, "uploads")
   }
 
   rules {
     description = "Deny WordPress XML-RPC except a verified integration"
     expression  = "(${local.blog} and lower(http.request.uri.path) contains \"/xmlrpc.php\"${local.xmlrpc_exception})"
     action      = "block"
-    enabled     = true
+    enabled     = contains(var.edge_controls, "xmlrpc")
   }
 
   rules {
     description = "Challenge interactive WordPress login outside office"
-    expression  = "(${local.blog} and http.request.uri.path eq \"/blog/wp-login.php\" and not ip.src in {192.0.2.0/28})"
+    expression  = "(${local.blog} and http.request.uri.path eq \"/blog/wp-login.php\" and not ip.src in {192.0.2.0/28}${local.wp_method})"
     action      = "managed_challenge"
     enabled     = true
   }
@@ -159,11 +179,11 @@ resource "cloudflare_ruleset" "rate_limit" {
     action      = "block"
     ratelimit {
       characteristics     = ["cf.colo.id", "ip.src"]
-      period              = 10
-      requests_per_period = 60
-      mitigation_timeout  = 60
+      period              = local.auth_tuned ? 10 : 60
+      requests_per_period = local.auth_tuned ? 60 : 30
+      mitigation_timeout  = local.auth_tuned ? 60 : 600
     }
-    enabled = true
+    enabled = !var.pause_auth_rate
   }
 
   rules {
@@ -176,6 +196,6 @@ resource "cloudflare_ruleset" "rate_limit" {
       requests_per_period = 12
       mitigation_timeout  = 60
     }
-    enabled = true
+    enabled = contains(var.edge_controls, "voucher_rate")
   }
 }

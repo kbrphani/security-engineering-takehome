@@ -35,13 +35,13 @@ The header marker overlaps all three query categories. Counting it as another 46
 
 ## Rate limiting
 
-The supplied rule covers `/api/v1/auth/` only. I kept that scope on the API host and raised the flood threshold to **60 requests per 10 seconds**. Even all 44 sampled requests from the shared address would fit in one window. Distributed login abuse still needs the account controls above.
+The supplied rule covers `/api/v1/auth/` only. The tuned profile keeps that scope on the API host and raises the flood threshold to **60 requests per 10 seconds**. Even all 44 sampled requests from the shared address would fit in one window. Distributed login abuse still needs the account controls above.
 
-The second slot protects vouchers at **12 requests per 10 seconds**, allowing a short burst of retries. Both rules block for 60 seconds and count per IP and data center. These are starting thresholds. The voucher source peaked at **two** per rolling ten seconds, so rate limiting alone would miss the entire observed campaign. Use a temporary path-specific block while the application adds account checks. Confirm full-traffic baselines in staging. [Cloudflare rate limiting](https://developers.cloudflare.com/waf/rate-limiting-rules/)
+The second slot, when enabled, protects vouchers at **12 requests per 10 seconds**, allowing a short burst of retries. Both rules block for 60 seconds and count per IP and data center. These are starting thresholds. The voucher source peaked at **two** per rolling ten seconds, so rate limiting alone would miss the entire observed campaign. Use a temporary path-specific block while the application adds account checks. Confirm full-traffic baselines in staging. [Cloudflare rate limiting](https://developers.cloudflare.com/waf/rate-limiting-rules/)
 
 ### What the proposed rules would change
 
-I ran [replay.py](replay.py) against the original request log with Python 3.12. The peaks group sampled requests by IP across all data centers. The projection covers the named rules only. Cloudflare and the app still need staging tests.
+The projections below assume all six [rollout controls](ROLLOUT.md) are enabled. I ran [replay.py](replay.py) against the original request log with Python 3.12. The peaks group sampled requests by IP across all data centers. The projection covers the named rules only. Cloudflare and the app still need staging tests.
 
 | Traffic | Original result | Expected with the changes | Without the temporary block |
 |---|---|---|---|
@@ -128,7 +128,7 @@ for name, match in groups.items():
 
 ## Firewall rule changes
 
-The proposed [zone configuration](zone.tf) uses **11 of 20 custom rules and both rate-limit slots**. Manage both rulesets in place and retain the existing zone-level managed ruleset.
+The fully enabled [zone configuration](zone.tf) uses **11 of 20 custom rules and both rate-limit slots**. Manage both rulesets in place and retain the existing zone-level managed ruleset.
 
 - Remove #1 and #9. Neither office staff nor verified bots need a blanket skip of later custom rules. Office IPs only bypass the interactive login challenge.
 - Remove #2 and #4. Restore managed API inspection and stop blocking the Android downloader by user agent. Add a permanent search header check, the uploads denial and temporary blocks for specific sources and paths.
